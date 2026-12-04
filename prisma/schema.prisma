@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// Turno vigente. Tabela de LINHA ÚNICA (id_shifts_pk = 1), compartilhada por todos os usuários.
+model shifts {
+  id_shifts_pk Int      @id @default(1)
+  data         String   @default("") @db.VarChar(10)
+  turno        String   @default("1") @db.VarChar(1)
+  turma        String   @default("A") @db.VarChar(1)
+  semana       String   @default("") @db.VarChar(3)
+  ano          String   @default("") @db.VarChar(4)
+  insp_vulc    String   @default("") @db.VarChar(100)
+  insp_const   String   @default("") @db.VarChar(100)
+  passagem     String   @default("sem anomalias") @db.VarChar(200)
+  obs          String   @default("") @db.VarChar(2000)
+  auto_shift   Boolean  @default(true)
+  updated_at   DateTime @default(now()) @updatedAt
+}
+
+model areas {
+  id_areas_pk Int     @id @default(autoincrement())
+  slug        String  @unique @db.VarChar(80)
+  label       String  @db.VarChar(80)
+  position    Int     @default(0)
+  cards       cards[]
+}
+
+model statuses {
+  id_statuses_pk Int    @id @default(autoincrement())
+  name           String @unique @db.VarChar(80)
+  position       Int    @default(0)
+}
+
+model cards {
+  id_cards_pk   Int           @id @default(autoincrement())
+  areas_slug_fk String        @db.VarChar(80)
+  status        String        @default("Em andamento") @db.VarChar(80)
+  cr            String        @default("") @db.VarChar(100)
+  cav           String        @default("") @db.VarChar(100)
+  med           String        @default("") @db.VarChar(150)
+  turma         String        @default("A") @db.VarChar(1)
+  sit           String        @default("") @db.VarChar(2000)
+  acao          String        @default("") @db.VarChar(2000)
+  resp          String        @default("") @db.VarChar(100)
+  crit          String        @default("") @db.VarChar(200)
+  data          String        @default("") @db.VarChar(10)
+  turno         String        @default("1") @db.VarChar(1)
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @default(now()) @updatedAt
+  areas         areas         @relation(fields: [areas_slug_fk], references: [slug], onDelete: Restrict, onUpdate: Cascade)
+  attachments   attachments[]
+
+  @@index([areas_slug_fk])
+  @@index([data])
+}
+
+model attachments {
+  id_attachments_pk Int      @id @default(autoincrement())
+  cards_id_fk       Int
+  name              String   @db.VarChar(255)
+  mime              String   @default("application/octet-stream") @db.VarChar(120)
+  size              Int
+  content           Bytes
+  created_at        DateTime @default(now())
+  cards             cards    @relation(fields: [cards_id_fk], references: [id_cards_pk], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([cards_id_fk])
+}
+
+model history {
+  id_history_pk Int      @id @default(autoincrement())
+  txt           String   @db.Text
+  created_at    DateTime @default(now())
+}
+
+model archived_reports {
+  id_archived_reports_pk Int      @id @default(autoincrement())
+  data                   String   @db.VarChar(10)
+  turno                  String   @db.VarChar(1)
+  turma                  String   @db.VarChar(1)
+  snapshot               Json
+  saved_at               DateTime @default(now())
+
+  @@unique([data, turno, turma])
+}

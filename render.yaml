@@ -1,0 +1,25 @@
+# Blueprint do Render (opcional). Você também pode criar o serviço manualmente pelo painel.
+services:
+  - type: web
+    name: eto-api
+    runtime: node
+    plan: free
+    rootDir: eto-backend # tire esta linha se o repositório tiver só o backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+        envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: CORS_ORIGIN
+        sync: false # endereço do front
