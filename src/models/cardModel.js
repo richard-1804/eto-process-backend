@@ -2,6 +2,7 @@
 import prisma from '../../db.js';
 import { SHIFT_ID } from '../utils/constants.js';
 import { pushHistory } from './historyModel.js';
+import { firstAreas } from './areaModel.js';
 
 const CAMPOS = ['status', 'cr', 'cav', 'med', 'turma', 'sit', 'acao', 'resp', 'crit', 'data', 'turno'];
 
@@ -84,12 +85,13 @@ export async function resetBlank(log) {
     const shift = await tx.shifts.findUnique({ where: { id_shifts_pk: SHIFT_ID } });
     await tx.cards.deleteMany();
     const base = { turma: shift.turma || 'A', data: shift.data, turno: shift.turno };
+    const [a1, a2 = a1] = await firstAreas(tx);
     await tx.cards.createMany({
       data: [
-        { areas_slug_fk: 'vulcanizacao', ...base },
-        { areas_slug_fk: 'vulcanizacao', ...base },
-        { areas_slug_fk: 'construcao', ...base },
-        { areas_slug_fk: 'construcao', ...base },
+        { areas_slug_fk: a1.slug, ...base },
+        { areas_slug_fk: a1.slug, ...base },
+        { areas_slug_fk: a2.slug, ...base },
+        { areas_slug_fk: a2.slug, ...base },
       ],
     });
     await pushHistory(tx, log);
@@ -104,6 +106,7 @@ export async function general({ areas, cards }, log) {
         await tx.areas.updateMany({ where: { slug: a.id }, data: { label: a.label } });
       }
       const shift = await tx.shifts.findUnique({ where: { id_shifts_pk: SHIFT_ID } });
+      const [primeira] = await firstAreas(tx, 1);
       for (const c of cards) {
         if (c.del) {
           if (c.id) await tx.cards.deleteMany({ where: { id_cards_pk: c.id } });
@@ -114,7 +117,7 @@ export async function general({ areas, cards }, log) {
           await tx.cards.updateMany({ where: { id_cards_pk: c.id }, data: row });
         } else {
           await tx.cards.create({
-            data: { areas_slug_fk: 'vulcanizacao', data: shift.data, turno: shift.turno, ...row },
+            data: { areas_slug_fk: primeira.slug, data: shift.data, turno: shift.turno, ...row },
           });
         }
       }

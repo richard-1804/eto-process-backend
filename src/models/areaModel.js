@@ -1,10 +1,15 @@
-// Abas / áreas do relatório.
+// Abas / áreas do relatório. Qualquer área pode ser renomeada ou excluída, desde que reste pelo menos uma.
 import prisma from '../../db.js';
-import { DEFAULT_AREAS } from '../utils/constants.js';
 import { HttpError } from '../utils/httpError.js';
 import { slugify } from '../utils/format.js';
+import { pushHistory } from './historyModel.js';
 
-const PADRAO = DEFAULT_AREAS.map((a) => a.slug);
+const ORDEM = [{ position: 'asc' }, { id_areas_pk: 'asc' }];
+
+// As duas primeiras áreas alimentam os botões "Novo card" e o "Restaurar (2 + 2 em branco)"
+export async function firstAreas(db = prisma, quantidade = 2) {
+  return db.areas.findMany({ orderBy: ORDEM, take: quantidade });
+}
 
 export async function create(label) {
   const base = slugify(label);
@@ -23,13 +28,17 @@ export async function rename(slug, label) {
   return prisma.areas.update({ where: { slug }, data: { label } });
 }
 
-// Ao excluir uma aba, os cards dela vão para Vulcanização (mesmo comportamento do site original).
+// Os cards da aba excluída vão para a primeira área que restar.
 export async function remove(slug) {
-  if (PADRAO.includes(slug)) {
-    throw new HttpError(400, 'As abas padrão (Vulcanização e Construção) não podem ser excluídas.');
-  }
   await prisma.$transaction(async (tx) => {
-    await tx.cards.updateMany({ where: { areas_slug_fk: slug }, data: { areas_slug_fk: 'vulcanizacao' } });
+    const areas = await tx.areas.findMany({ orderBy: ORDEM });
+    const alvo = areas.find((a) => a.slug === slug);
+    if (!alvo) throw new HttpError(404, 'Aba não encontrada.');
+    const resto = areas.find((a) => a.slug !== slug);
+    if (!resto) throw new HttpError(400, 'Mantenha ao menos 1 área.');
+
+    await tx.cards.updateMany({ where: { areas_slug_fk: slug }, data: { areas_slug_fk: resto.slug } });
     await tx.areas.delete({ where: { slug } });
+    await pushHistory(tx, `Área excluída: ${alvo.label}.`);
   });
 }

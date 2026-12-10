@@ -58,3 +58,13 @@ export async function listReports(req, res) {
     return fail(res, error, 'Erro ao listar os relatórios.');
   }
 }
+
+// POST /reports/copy
+export async function copyCards(req, res) {
+  try {
+    const resultado = await reportModel.copyFilled(req.body);
+    return res.status(201).json({ ...resultado, state: await getState() });
+  } catch (error) {
+    return fail(res, error, 'Erro ao copiar os cards.');
+  }
+}
